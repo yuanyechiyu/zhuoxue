@@ -1,5 +1,19 @@
 package com.zhuoxue.api.common;
 
+import lombok.Data;
+
+/**
+ * 统一响应结果封装类。
+ *
+ * <p>本项目的所有接口都返回这个结构，前端只需按 code / message / data 三个字段统一处理：
+ * code=200 表示业务成功，其余数值代表各类失败原因。</p>
+ *
+ * <p>泛型 T 表示 data 字段的数据类型，例如 R&lt;String&gt;、R&lt;UserVO&gt;、
+ * R&lt;PageResult&lt;WrongQuestionListVO&gt;&gt;。</p>
+ *
+ * @param <T> 业务数据的类型
+ */
+@Data
 public class R<T> {
 
     /** 状态码：200 表示成功；400 参数错误；401 未登录/Token 失效；404 数据不存在；429 请求太频繁；500 服务器异常 */

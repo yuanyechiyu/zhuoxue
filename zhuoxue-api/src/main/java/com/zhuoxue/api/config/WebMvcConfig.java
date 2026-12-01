@@ -3,6 +3,7 @@ package com.zhuoxue.api.config;
 import com.zhuoxue.api.security.JwtAuthInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -35,5 +36,20 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/sms/login",
                         "/api/auth/register",
                         "/api/auth/login");
+    }
+
+    /**
+     * 跨域配置：允许本地开发的前端页面直连后端接口。
+     *
+     * <p>只放行 localhost / 127.0.0.1 的任意端口，上线时需替换为真实的前端域名。</p>
+     */
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/**")
+                .allowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*")
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(true)
+                .maxAge(3600);
     }
 }

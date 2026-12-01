@@ -46,3 +46,42 @@ minio:
   bucket: your-bucket-name
   public-domain: your-minio-public-domain
   max-size-mb: 2
+
+# ---------- AI 分析服务配置 ----------
+ai:
+  base-url: http://127.0.0.1:8000
+  analyze-path: /analyze
+  generate-path: /generate
+  connect-timeout-seconds: 5
+  read-timeout-seconds: 60
+
+# ---------- 接口文档（springdoc + knife4j）----------
+# Knife4j 页面：http://localhost:8080/doc.html
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+    display-request-duration: true
+    try-it-out-enabled: true
+    default-models-expand-depth: 1
+    default-model-expand-depth: 1
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  default-flat-param-object: true
+  group-configs:
+    - group: 'default'
+      display-name: '卓学错题本接口'
+      paths-to-match: '/**'
+      packages-to-scan: com.zhuoxue.api.controller
+knife4j:
+  enable: true
+  production: false
+  setting:
+    language: zh_cn
+    enable-footer: false
+    enable-open-api: true
+    enable-group: true
+    enable-swagger-models: true
+    swagger-model-name: 数据模型

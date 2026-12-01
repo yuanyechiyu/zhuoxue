@@ -1,7 +1,7 @@
 package com.zhuoxue.api.service.impl;
 
 import com.zhuoxue.api.common.MinioProperties;
-import com.zhuoxue.api.dto.AvatarUploadResponse;
+import com.zhuoxue.api.model.vo.AvatarUploadVO;
 import com.zhuoxue.api.exception.BusinessException;
 import com.zhuoxue.api.service.FileStorageService;
 import io.minio.MinioClient;
@@ -54,7 +54,7 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
      * @return 包含访问地址和对象键的响应对象
      */
     @Override
-    public AvatarUploadResponse uploadAvatar(MultipartFile file, Long userId) {
+    public AvatarUploadVO uploadAvatar(MultipartFile file, Long userId) {
         // ---------- 校验 1：文件不能为空 ----------
         if (file == null || file.isEmpty()) {
             throw new BusinessException(400, "请选择要上传的头像");
@@ -67,6 +67,7 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
         }
 
         // ---------- 校验 3：文件类型必须是允许的图片格式 ----------
+        // 类型以客户端声明的 Content-Type 为准，仅做白名单匹配，不解析文件真实内容
         String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
         if (!ALLOWED_CONTENT_TYPES.contains(contentType)) {
             throw new BusinessException(400, "头像仅支持 jpg、png、webp 格式");
@@ -93,7 +94,8 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
         }
 
         // 上传成功，拼装返回结果
-        AvatarUploadResponse response = new AvatarUploadResponse();
+        log.info("头像上传成功, userId={}, objectKey={}, size={}", userId, objectKey, file.getSize());
+        AvatarUploadVO response = new AvatarUploadVO();
         response.setObjectKey(objectKey);
         response.setAvatarUrl(buildUrl(objectKey));
         return response;

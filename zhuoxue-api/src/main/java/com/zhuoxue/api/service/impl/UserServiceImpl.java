@@ -4,10 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.zhuoxue.api.common.R;
-import com.zhuoxue.api.dto.ChangePasswordRequest;
-import com.zhuoxue.api.dto.UserRequest;
-import com.zhuoxue.api.dto.UserResponse;
-import com.zhuoxue.api.entity.User;
+import com.zhuoxue.api.common.UserStages;
+import com.zhuoxue.api.model.dto.ChangePasswordDTO;
+import com.zhuoxue.api.model.dto.UserDTO;
+import com.zhuoxue.api.model.vo.UserVO;
+import com.zhuoxue.api.model.entity.User;
 import com.zhuoxue.api.exception.BusinessException;
 import com.zhuoxue.api.mapper.UserMapper;
 import com.zhuoxue.api.security.UserContext;
@@ -15,6 +16,7 @@ import com.zhuoxue.api.service.FileStorageService;
 import com.zhuoxue.api.service.SmsCodeService;
 import com.zhuoxue.api.service.UserService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Service;
  * <p>这里的方法都通过 UserContext.getUserId() 获取"当前登录用户 id"，
  * 而这个 id 是 JWT 拦截器在请求进来时解析 token 后存进去的，所以业务代码不需要再关心"是谁在请求"。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
@@ -46,7 +49,7 @@ public class UserServiceImpl implements UserService {
      * @return 包含手机号、昵称、头像的成功结果
      */
     @Override
-    public R<UserResponse> getProfile() {
+    public UserVO getProfile() {
         // 从 UserContext 中拿到当前登录用户的 id（拦截器已经解析 token 并放进去）
         Long userId = UserContext.getUserId();
 
@@ -59,11 +62,12 @@ public class UserServiceImpl implements UserService {
         }
 
         // 把数据库实体转换成返回给前端的对象（只暴露安全字段，绝不返回密码哈希）
-        UserResponse userResponse = new UserResponse();
-        userResponse.setPhone(user.getPhone());
-        userResponse.setNickname(user.getNickname());
-        userResponse.setAvatarUrl(user.getAvatarUrl());
-        return R.ok(userResponse);
+        UserVO userVO = new UserVO();
+        userVO.setPhone(user.getPhone());
+        userVO.setNickname(user.getNickname());
+        userVO.setAvatarUrl(user.getAvatarUrl());
+        userVO.setStage(user.getStage());
+        return userVO;
     }
 
     /**
@@ -72,11 +76,11 @@ public class UserServiceImpl implements UserService {
      * <p>规则：只更新传了值的字段（值为 null 表示"这次不改这个字段"）；
      * 昵称不能为空且不能超过 20 个字；头像地址必须来自本站上传接口。</p>
      *
-     * @param userRequest 要修改的内容
+     * @param userDTO 要修改的内容
      * @return 操作结果
      */
     @Override
-    public R<Void> putProfile(UserRequest userRequest) {
+    public void putProfile(UserDTO userDTO) {
         Long userId = UserContext.getUserId();
 
         // 先查一次旧数据：一方面确认用户存在，另一方面后面要拿旧头像地址做删除
@@ -86,7 +90,7 @@ public class UserServiceImpl implements UserService {
         }
 
         // ---------- 处理昵称 ----------
-        String nickname = userRequest.getNickname();
+        String nickname = userDTO.getNickname();
         if (nickname != null) {
             nickname = nickname.trim(); // 去掉首尾空格
             if (nickname.isEmpty()) {
@@ -98,8 +102,9 @@ public class UserServiceImpl implements UserService {
         }
 
         // ---------- 处理头像地址 ----------
-        String avatarUrl = userRequest.getAvatarUrl();
+        String avatarUrl = userDTO.getAvatarUrl();
         if (avatarUrl != null) {
+            // 同样去掉首尾空格，否则地址带空格会导致本站地址判断失败
             avatarUrl = avatarUrl.trim();
             if (avatarUrl.isEmpty()) {
                 // 传空字符串表示"清空头像"，统一转成 null 方便后续判断
@@ -110,9 +115,21 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        // 两个字段都没传，等于什么都没改，直接返回成功
-        if (nickname == null && avatarUrl == null) {
-            return R.ok();
+        // ---------- 处理学段 ----------
+        String stage = userDTO.getStage();
+        if (stage != null) {
+            stage = stage.trim();
+            if (stage.isEmpty()) {
+                throw new BusinessException(400, "学段不能为空");
+            }
+            if (!UserStages.isValid(stage)) {
+                throw new BusinessException(400, "学段不合法");
+            }
+        }
+
+        // 三个字段都没传，等于什么都没改，直接返回成功
+        if (nickname == null && avatarUrl == null && stage == null) {
+            return ;
         }
 
         // 用 UpdateWrapper 按需拼接 SET 子句，做到"只更新传了值的字段"
@@ -124,14 +141,17 @@ public class UserServiceImpl implements UserService {
         if (avatarUrl != null) {
             updateWrapper.set(User::getAvatarUrl, avatarUrl);
         }
+        if (stage != null) {
+            updateWrapper.set(User::getStage, stage);
+        }
         // 第一个参数传 null 表示：仅根据 wrapper 里的条件更新，不需要传实体对象
         userMapper.update(null, updateWrapper);
+        log.info("用户资料更新成功, userId={}, nickname={}, avatarUrl={}, stage={}", userId, nickname, avatarUrl, stage);
 
         // 如果头像确实换成了新地址，就把存储里的旧头像文件删掉，避免产生垃圾文件
         if (avatarUrl != null && user.getAvatarUrl() != null && !avatarUrl.equals(user.getAvatarUrl())) {
             fileStorageService.deleteByUrl(user.getAvatarUrl());
         }
-        return R.ok();
     }
 
     /**
@@ -155,7 +175,7 @@ public class UserServiceImpl implements UserService {
      * @return 操作结果
      */
     @Override
-    public R<Void> changePassword(ChangePasswordRequest req) {
+    public void changePassword(ChangePasswordDTO req) {
         // 第 1 步：新密码不能为空（isBlank 同时能判断空字符串和纯空格）
         if (req.getNewPassword() == null || req.getNewPassword().isBlank()) {
             throw new BusinessException(400, "新密码不能为空");
@@ -170,6 +190,7 @@ public class UserServiceImpl implements UserService {
         // 第 2 步：前端传来的手机号必须与当前账号绑定的手机号一致，
         // 否则用户可能拿别人手机号的验证码来改自己的密码
         if (!user.getPhone().equals(req.getPhone())) {
+            log.warn("修改密码失败: 手机号与当前账号不匹配, userId={}", userId);
             throw new BusinessException(403, "手机号与当前账号不匹配");
         }
 
@@ -181,6 +202,6 @@ public class UserServiceImpl implements UserService {
                 .eq(User::getId, userId)
                 .set(User::getPasswordHash, passwordEncoder.encode(req.getNewPassword()));
         userMapper.update(null, updateWrapper);
-        return R.ok();
+        log.info("用户密码修改成功, userId={}", userId);
     }
 }

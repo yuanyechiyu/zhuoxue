@@ -1,27 +1,18 @@
 package com.zhuoxue.api.controller;
 
 import com.zhuoxue.api.common.R;
-import com.zhuoxue.api.dto.ChangePasswordRequest;
-import com.zhuoxue.api.dto.UserRequest;
-import com.zhuoxue.api.dto.UserResponse;
+import com.zhuoxue.api.model.dto.ChangePasswordDTO;
+import com.zhuoxue.api.model.dto.UserDTO;
+import com.zhuoxue.api.model.vo.UserVO;
 import com.zhuoxue.api.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * 用户控制器：提供"查看/修改个人资料""修改密码"等需要登录后才能访问的接口。
- *
- * <p>这些接口的路径都以 /api/user 开头，且都会经过 JWT 拦截器校验，
- * 请求头里必须带 Authorization: Bearer &lt;token&gt;，否则会返回 401。</p>
- *
- * <p>接口清单：</p>
- * <ul>
- *     <li>GET  /api/user/profile       查询个人资料</li>
- *     <li>PUT  /api/user/profile       修改昵称/头像</li>
- *     <li>POST /api/user/password/code 发送改密码用的验证码</li>
- *     <li>PUT  /api/user/password      修改密码</li>
- * </ul>
- */
+@Tag(name = "用户", description = "个人资料与密码相关接口（需登录）")
+@SecurityRequirement(name = "Authorization")
 @RestController
 @RequestMapping("/api/user")
 @RequiredArgsConstructor
@@ -37,9 +28,10 @@ public class UserController {
      *
      * @return data 为手机号、昵称、头像
      */
+    @Operation(summary = "查询个人资料", description = "根据 token 中的用户身份返回手机号、昵称、头像")
     @GetMapping("/profile")
-    public R<UserResponse> getProfile() {
-        return userService.getProfile();
+    public R<UserVO> getProfile() {
+        return R.ok(userService.getProfile());
     }
 
     /**
@@ -48,12 +40,14 @@ public class UserController {
      * <p>请求方式：PUT /api/user/profile，请求体 {"nickname": "...", "avatarUrl": "..."}，
      * 只想改其中一个字段时，另一个字段不传即可。</p>
      *
-     * @param userRequest 要修改的内容
+     * @param userDTO 要修改的内容
      * @return 操作结果
      */
+    @Operation(summary = "修改个人资料", description = "只传要修改的字段，未传字段保持原值")
     @PutMapping("/profile")
-    public R<Void> putProfile(@RequestBody UserRequest userRequest) {
-        return userService.putProfile(userRequest);
+    public R<String> putProfile(@RequestBody UserDTO userDTO) {
+        userService.putProfile(userDTO);
+        return R.ok("个人资料修改成功！");
     }
 
     /**
@@ -63,10 +57,11 @@ public class UserController {
      *
      * @return 操作结果
      */
+    @Operation(summary = "发送改密验证码", description = "向当前用户绑定的手机号发送验证码")
     @PostMapping("/password/code")
-    public R<Void> sendPasswordCode() {
+    public R<String> sendPasswordCode() {
         userService.sendPasswordCode();
-        return R.ok();
+        return R.ok("验证码已发送！");
     }
 
     /**
@@ -78,8 +73,10 @@ public class UserController {
      * @param req 新密码、手机号、验证码
      * @return 操作结果
      */
+    @Operation(summary = "修改密码", description = "需再次校验手机号与短信验证码")
     @PutMapping("/password")
-    public R<Void> changePassword(@RequestBody ChangePasswordRequest req) {
-        return userService.changePassword(req);
+    public R<String> changePassword(@RequestBody ChangePasswordDTO req) {
+        userService.changePassword(req);
+        return R.ok("密码修改成功！");
     }
 }

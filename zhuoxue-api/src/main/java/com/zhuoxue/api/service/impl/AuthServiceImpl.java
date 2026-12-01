@@ -1,13 +1,15 @@
 package com.zhuoxue.api.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.zhuoxue.api.entity.User;
+import com.zhuoxue.api.common.UserStages;
+import com.zhuoxue.api.model.entity.User;
 import com.zhuoxue.api.exception.BusinessException;
 import com.zhuoxue.api.mapper.UserMapper;
 import com.zhuoxue.api.security.JwtUtil;
 import com.zhuoxue.api.service.AuthService;
 import com.zhuoxue.api.service.SmsCodeService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
  * Spring 看到这个构造方法，就会自动把容器里对应的对象"注入"进来，这就是常说的"构造器注入"，
  * 好处是字段可以是 final，创建后不会被改掉，更安全。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
@@ -58,13 +61,17 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             user = new User();
             user.setPhone(phone);
+            // 自动注册的账号没有设置密码，password_hash 为 null，之后只能用短信登录
             userMapper.insert(user);
             // 注意：insert 之后 MyBatis-Plus 会自动把数据库生成的自增 id 回填到 user 对象里，
             // 所以下面才能直接拿到 user.getId()
+            log.info("短信登录自动注册新用户, userId={}, phone={}", user.getId(), maskPhone(phone));
         }
 
         // 第 4 步：生成并返回 JWT token，token 里包含了用户 id
-        return jwtUtil.createToken(user.getId());
+        String token = jwtUtil.createToken(user.getId());
+        log.info("短信验证码登录成功, userId={}", user.getId());
+        return token;
     }
 
     /**
@@ -73,11 +80,21 @@ public class AuthServiceImpl implements AuthService {
      * @param phone    手机号
      * @param password 明文密码
      * @param code     短信验证码
+     * @param stage    当前学段
      */
     @Override
-    public void register(String phone, String password, String code) {
+    public void register(String phone, String password, String code, String stage) {
         // 第 1 步：校验验证码
         smsCodeService.verifyCode(phone, code);
+
+        // 第 2 步：注册时学段必填，且必须是约定词表中的一个
+        if (stage == null || stage.isBlank()) {
+            throw new BusinessException(400, "请选择当前学段");
+        }
+        String userStage = stage.trim();
+        if (!UserStages.isValid(userStage)) {
+            throw new BusinessException(400, "学段不合法");
+        }
 
         // 第 2 步：查询该手机号是否已经注册过
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
@@ -86,6 +103,7 @@ public class AuthServiceImpl implements AuthService {
 
         // 第 3 步：已存在则报错，阻止重复注册
         if (user != null) {
+            log.warn("注册失败: 手机号已注册, userId={}, phone={}", user.getId(), maskPhone(phone));
             throw new BusinessException(400, "用户已存在");
         }
 
@@ -93,7 +111,9 @@ public class AuthServiceImpl implements AuthService {
         user = new User();
         user.setPhone(phone);
         user.setPasswordHash(passwordEncoder.encode(password));
+        user.setStage(userStage);
         userMapper.insert(user);
+        log.info("用户注册成功, userId={}, phone={}", user.getId(), maskPhone(phone));
     }
 
     /**
@@ -112,22 +132,40 @@ public class AuthServiceImpl implements AuthService {
 
         // 第 2 步：用户不存在
         if (user == null) {
+            log.warn("密码登录失败: 用户不存在, phone={}", maskPhone(phone));
             throw new BusinessException(400, "用户不存在");
         }
 
         // 第 3 步：如果用户从来没有设置过密码（例如一直是短信登录的账号），提示改用短信登录
         if (user.getPasswordHash() == null) {
+            log.warn("密码登录失败: 账号未设置密码, userId={}", user.getId());
             throw new BusinessException(400, "该账号尚未设置密码，请用短信登录");
         }
 
         // 第 4 步：比对密码。注意加密是不可逆的，不能用"解密后比较"，
         // 而是用 matches(明文, 密文) 让 BCrypt 自己判断是否匹配
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            log.warn("密码登录失败: 密码错误, userId={}", user.getId());
             throw new BusinessException(400, "用户名或密码错误");
         }
 
         // 第 5 步：登录成功，生成 token 返回
-        return jwtUtil.createToken(user.getId());
+        String token = jwtUtil.createToken(user.getId());
+        log.info("密码登录成功, userId={}", user.getId());
+        return token;
+    }
+
+    /**
+     * 手机号脱敏：保留前 3 位和后 4 位，避免日志中直接出现完整手机号。
+     *
+     * @param phone 原始手机号
+     * @return 脱敏后的手机号；为空或长度不足时原样返回
+     */
+    private static String maskPhone(String phone) {
+        if (phone == null || phone.length() < 7) {
+            return phone;
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 
 }

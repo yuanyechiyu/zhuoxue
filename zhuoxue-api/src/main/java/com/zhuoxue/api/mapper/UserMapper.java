@@ -1,7 +1,7 @@
 package com.zhuoxue.api.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.zhuoxue.api.entity.User;
+import com.zhuoxue.api.model.entity.User;
 import org.apache.ibatis.annotations.Mapper;
 
 /**

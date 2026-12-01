@@ -1,11 +1,12 @@
-from fastapi import FastAPI
 import uvicorn
+from fastapi import FastAPI
 
-app = FastAPI(title="琢学AI服务",version="0.0.1")
+from app.api.routes import router
+from app.core.config import settings
 
-@app.get("/health")
-def health():
-    return {"status": "ok","service": "zhuoxue-ai"}
+app = FastAPI(title=settings.app_name, version=settings.app_version)
+app.include_router(router)
+
 
 if __name__ == "__main__":
-    uvicorn.run(app,host="127.0.0.1",port=8000)
+    uvicorn.run("app.main:app", host=settings.app_host, port=settings.app_port, reload=True)

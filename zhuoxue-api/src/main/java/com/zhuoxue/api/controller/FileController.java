@@ -1,9 +1,13 @@
 package com.zhuoxue.api.controller;
 
 import com.zhuoxue.api.common.R;
-import com.zhuoxue.api.dto.AvatarUploadResponse;
+import com.zhuoxue.api.model.vo.AvatarUploadVO;
 import com.zhuoxue.api.security.UserContext;
 import com.zhuoxue.api.service.FileStorageService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +23,8 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * <p>请求方式：POST /api/file/avatar（需要登录，请求头带 token）</p>
  */
+@Tag(name = "文件", description = "文件上传接口（需登录）")
+@SecurityRequirement(name = "Authorization")
 @RestController
 @RequestMapping("/api/file")
 @RequiredArgsConstructor
@@ -33,10 +39,9 @@ public class FileController {
      * @param file 前端表单中名为 file 的文件
      * @return data 为头像访问地址和对象键
      */
+    @Operation(summary = "上传头像", description = "multipart/form-data 表单提交，字段名固定为 file")
     @PostMapping("/avatar")
-    public R<AvatarUploadResponse> uploadAvatar(@RequestParam("file") MultipartFile file) {
-        // UserContext.getUserId() 从拦截器存入的上下文中取出当前用户 id，
-        // 这样文件会按用户分目录存放，也不用前端自己传用户 id（防止伪造）
+    public R<AvatarUploadVO> uploadAvatar(@Parameter(description = "头像文件", required = true) @RequestParam("file") MultipartFile file) {
         return R.ok(fileStorageService.uploadAvatar(file, UserContext.getUserId()));
     }
 }

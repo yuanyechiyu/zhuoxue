@@ -25,8 +25,9 @@ public interface AuthService {
      * @param phone    手机号
      * @param password 明文密码（保存到数据库前会被加密）
      * @param code     短信验证码
+     * @param stage    当前学段：小学/初中/高中/大学/成人/职业，注册时必填
      */
-    void register(String phone, String password, String code);
+    void register(String phone, String password, String code, String stage);
 
     /**
      * 使用手机号 + 密码登录。

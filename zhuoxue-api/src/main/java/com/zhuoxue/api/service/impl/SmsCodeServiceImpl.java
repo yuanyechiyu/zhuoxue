@@ -67,6 +67,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
         // nextInt(1000000) 生成 0~999999 的随机数，%06d 补足 6 位（不足前面补 0）
         String code = String.format("%06d", RANDOM.nextInt(1000000));
         // set(key, value, 5, MINUTES)：5 分钟后 Redis 会自动删除这个 key，即验证码过期
+        // 先写入 Redis 再发送：若发送失败，会在下面的 catch 中把这个 key 删除
         redisTemplate.opsForValue().set(CODE_KEY_PREFIX + phone, code, 5, TimeUnit.MINUTES);
 
         // ---------- 第 3 步：调用阿里云接口发送短信 ----------

@@ -1,6 +1,6 @@
 package com.zhuoxue.api.service;
 
-import com.zhuoxue.api.dto.AvatarUploadResponse;
+import com.zhuoxue.api.model.vo.AvatarUploadVO;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -18,7 +18,7 @@ public interface FileStorageService {
      * @param userId 当前登录用户 id，用于按用户分目录存放文件
      * @return 包含访问地址和对象键的响应对象
      */
-    AvatarUploadResponse uploadAvatar(MultipartFile file, Long userId);
+    AvatarUploadVO uploadAvatar(MultipartFile file, Long userId);
 
     /**
      * 判断一个头像地址是否是"我们自己存储服务里的地址"。
