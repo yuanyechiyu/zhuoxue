@@ -13,6 +13,7 @@
 调用链：`浏览器 → Spring Boot（鉴权/业务/持久化） → FastAPI（LLM 分析与出题） → DeepSeek API`
 
 ## 目录结构
+```bash
 zhuoxue/
 ├── zhuoxue-web/                  # 前端工程
 │   ├── src/api/                  # 接口封装（axios）
@@ -31,7 +32,7 @@ zhuoxue/
 └── sql/
 ├── init/                     # 建表脚本（user / wrong_question / knowledge_nodes / tag / ...）
 └── data/                     # 系统预置知识点种子数据
-
+```
 
 ## 主要功能
 
