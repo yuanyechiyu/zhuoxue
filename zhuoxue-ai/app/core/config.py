@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     llm_chat_timeout: int = 60
     llm_chat_max_retries: int = 2
 
+    generate_max_attempts: int = 2
+    generate_verify_enabled: bool = True
+    generate_history_top_k: int = 3
+
     embedding_model: str = ""
     embedding_api_key: str = ""
     embedding_base_url: str = ""

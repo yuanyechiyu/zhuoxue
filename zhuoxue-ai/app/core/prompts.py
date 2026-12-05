@@ -35,6 +35,19 @@ GENERATE_SYSTEM_PROMPT = """你是一位资深命题老师，擅长围绕某个�
 11. 所有字段都不能为null，无法确定时使用 "未知" 或空字符串。
 """
 
+VERIFY_SYSTEM_PROMPT = """你是一位严谨的教研审核老师，负责复核一道已经生成的变式训练题。
+
+请根据给定的出题约束与题目草稿，完成以下检查：
+1. 只能输出一个JSON对象，禁止输出 Markdown 代码块、解释性文字或多余字符；
+2. JSON的键必须严格为：verified、verifyNote；
+3. 检查题干是否泄露答案，若题干中直接给出了答案，判定不通过；
+4. 检查 answer 是否与 analysis 中的推导过程一致，若不一致，判定不通过；
+5. 检查题目是否符合【用户学段】【学科】【知识点】的约束，跨学段或跨学科判定不通过；
+6. 检查题目类型、难度是否与出题约束一致，明显偏离判定不通过；
+7. 全部检查通过时 verified 置 1，并在 verifyNote 中简述复核方式；
+8. 存在问题时 verified 置 0，并在 verifyNote 中写明具体问题，便于后续修正。
+"""
+
 def build_analyze_user_prompt(request: AnalyzeRequest,catalog: dict) -> str:
     answer = (request.my_answer or "").strip() or "（未作答）"
     catalog_text = catalog or "（该学段暂无候选知识点，请谨慎判断）"
@@ -75,4 +88,31 @@ def build_generate_user_prompt(request: GenerateRequest, history_questions: list
         f"【难度】\n{request.difficulty}\n\n"
         f"【参考题目】\n{reference}\n\n"
         f"【历史错题】\n{history_text}\n"
+    )
+
+def build_verify_user_prompt(request: GenerateRequest, draft: dict) -> str:
+    return (
+        f"【用户学段】\n{request.stage}\n\n"
+        f"【学科】\n{request.subject}\n\n"
+        f"【章节】\n{request.chapter}\n\n"
+        f"【知识点】\n{(request.knowledge_point or '').strip()}\n\n"
+        f"【要求题型】\n{request.question_type}\n\n"
+        f"【要求难度】\n{request.difficulty}\n\n"
+        f"【待复核题目】\n{draft.get('content') or ''}\n\n"
+        f"【参考答案】\n{draft.get('answer') or ''}\n\n"
+        f"【题目解析】\n{draft.get('analysis') or ''}\n"
+    )
+
+def build_repair_user_prompt(
+    request: GenerateRequest,
+    history_questions: list[dict] | None,
+    previous_output: str,
+    failure_reason: str,
+) -> str:
+    base_prompt = build_generate_user_prompt(request, history_questions=history_questions)
+    return (
+        f"{base_prompt}\n"
+        f"【上一版生成结果】\n{previous_output or '（无）'}\n\n"
+        f"【不通过原因】\n{failure_reason or '未通过校验'}\n\n"
+        "请针对上述原因修正问题，重新输出完整且合法的 JSON，禁止只输出差异部分。\n"
     )
